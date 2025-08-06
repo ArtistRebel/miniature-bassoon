@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Health Tracker App</title>
+  <style> body { font-family: 'Arial', sans-serif; background-color: #f4f4f4; color: #333; margin: 0; padding: 20px; } header { text-align: center; margin-bottom: 20px; } header h1 { font-size: 2.5em; color: #ff6347; } .container { max-width: 800px; margin: 0 auto; padding: 20px; background-color: #fff; border-radius: 10px; box-shadow: 0 0 10px rgba(0, 0, 0, 0.1); } form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; } input, select, button { padding: 10px; border-radius: 5px; border: 1px solid #ccc; font-size: 16px; transition: all 0.3s ease-in-out; } input:focus, select:focus { border-color: #ff6347; box-shadow: 0 0 5px rgba(255, 99, 71, 0.5); } button { background-color: #ff6347; color: white; cursor: pointer; transition: all 0.3s ease-in-out; } button:hover { background-color: #ff4500; } table { width: 100%; border-collapse: collapse; margin-top: 20px; } th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; } th { background-color: #ff6347; color: white; } tr:nth-child(even) { background-color: #fafafa; } pre { background-color: #eee; padding: 10px; border-radius: 5px; overflow-x: auto; } footer { text-align: center; margin-top: 20px; color: #777; } .hidden { display: none; } .tooltip { position: relative; display: inline-block; border-bottom: 1px dotted black; } .tooltip .tooltip-text { visibility: hidden; width: 120px; background-color: black; color: #fff; text-align: center; border-radius: 5px; padding: 5px; position: absolute; z-index: 1; bottom: 125%; left: 50%; margin-left: -60px; opacity: 0; transition: opacity 0.3s; } .tooltip:hover .tooltip-text { visibility: visible; opacity: 1; } /* Progress bars */ progress { width: 100%; height: 20px; border-radius: 5px; overflow: hidden; background-color: #ecf0f1; } progress[value]::-webkit-progress-bar { background-color: #ecf0f1; } progress[value]::-webkit-progress-value { background-color: #ff6347; } @media only screen and (max-width: 768px) { form { grid-template-columns: 1fr; } } </style>
+</head>
+<body>
+
+<header>
+  <h1>Health Tracker</h1>
+</header>
+
+<div class="container">
+
+  <!-- Форма для добавления записей -->
+  <form id="record-form">
+    <h2>Добавить запись</h2>
+    <div>
+      <label for="date-input">Дата:</label>
+      <input type="date" id="date-input" required>
+    </div>
+    <div>
+      <label for="mood-input">Настроение:</label>
+      <select id="mood-input" required>
+        <option disabled selected>Выберите настроение</option>
+        <option>Хорошее</option>
+        <option>Нейтральное</option>
+        <option>Плохое</option>
+      </select>
+    </div>
+    <div>
+      <label for="water-intake">Потребленная вода (мл):</label>
+      <input type="number" id="water-intake" required>
+    </div>
+    <div>
+      <label for="steps-input">Количество шагов:</label>
+      <input type="number" id="steps-input" required>
+    </div>
+    <div>
+      <label for="food-input">Прием пищи:</label>
+      <input type="text" id="food-input" required>
+    </div>
+    <div>
+      <label for="food-photo">Картинка еды:</label>
+      <input type="file" id="food-photo" accept="image/*">
+    </div>
+    <button type="submit">Добавить запись</button>
+  </form>
+
+  <!-- Блок с историей записей -->
+  <section>
+    <h2>История записей</h2>
+    <table id="history-table">
+      <thead>
+        <tr>
+          <th>Дата</th>
+          <th>Настроение</th>
+          <th>Вода (мл)</th>
+          <th>Шагов</th>
+          <th>Прием пищи</th>
+          <th>Картинка</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Динамически добавляем строки сюда -->
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Прогрессивные индикаторы -->
+  <section>
+    <h2>Прогресс</h2>
+    <div>
+      <strong>Вода:</strong> <progress id="water-progress" value="0" max="2000"></progress>
+      <span id="water-consumption">0 мл</span>
+    </div>
+    <div>
+      <strong>Шагов:</strong> <progress id="steps-progress" value="0" max="10000"></progress>
+      <span id="steps-total">0 шагов</span>
+    </div>
+  </section>
+
+  <!-- Сообщения -->
+  <pre id="messages" class="hidden"></pre>
+
+</div>
+
+<!-- Скрипт для обработки поведения -->
+<script> const records = JSON.parse(localStorage.getItem('health_records')) || []; // Получаем ссылку на нужные элементы const form = document.getElementById('record-form'); const dateInput = document.getElementById('date-input'); const moodInput = document.getElementById('mood-input'); const waterIntake = document.getElementById('water-intake'); const stepsInput = document.getElementById('steps-input'); const foodInput = document.getElementById('food-input'); const foodPhoto = document.getElementById('food-photo'); const messages = document.getElementById('messages'); const waterProgress = document.getElementById('water-progress'); const stepsProgress = document.getElementById('steps-progress'); const waterConsumption = document.getElementById('water-consumption'); const stepsTotal = document.getElementById('steps-total'); const historyTable = document.getElementById('history-table'); // Функция для обновления таблицы записей function updateTable() { const tbody = historyTable.querySelector('tbody'); tbody.innerHTML = ''; records.forEach((record, index) => { const row = document.createElement('tr'); row.innerHTML = ` <td>${record.date}</td> <td>${record.mood}</td> <td>${record.water} мл</td> <td>${record.steps} шагов</td> <td>${record.food}</td> <td>${record.image ? `<img src="${record.image}" alt="Еда" style="max-width: 100px;">` : '-'}</td> `; tbody.append(row); }); } // Рассчитываем общий прогресс function updateProgress() { const today = new Date().toISOString().substr(0, 10); const todayRecords = records.filter(record => record.date === today); let totalWater = 0; let totalSteps = 0; todayRecords.forEach(record => { totalWater += record.water; totalSteps += record.steps; }); waterProgress.value = totalWater; stepsProgress.value = totalSteps; waterConsumption.textContent = `${totalWater} мл`; stepsTotal.textContent = `${totalSteps} шагов`; } // Форматируем дату для отображения function formatDate(dateStr) { const dateObj = new Date(dateStr); return `${dateObj.getFullYear()}-${dateObj.getMonth()+1}-${dateObj.getDate()}`; } // Добавляем событие submit для формы form.addEventListener('submit', async (event) => { event.preventDefault(); try { const date = formatDate(dateInput.value); const mood = moodInput.value; const water = parseInt(waterIntake.value) || 0; const steps = parseInt(stepsInput.value) || 0; const food = foodInput.value; let image = null; if (foodPhoto.files.length > 0) { const file = foodPhoto.files[0]; const reader = new FileReader(); await new Promise(resolve => { reader.onload = resolve; reader.readAsDataURL(file); }); image = reader.result; } const newRecord = { date, mood, water, steps, food, image }; records.push(newRecord); localStorage.setItem('health_records', JSON.stringify(records)); updateTable(); updateProgress(); messages.classList.remove('hidden'); messages.textContent = 'Запись успешно добавлена!'; form.reset(); } catch (err) { messages.classList.remove('hidden'); messages.textContent = err.message; } }); // Первоначальная инициализация таблицы и прогрессии updateTable(); updateProgress(); </script>
+
+<footer>
+  © Health Tracker App 2023
+</footer>
+
+</body>
+</html>
