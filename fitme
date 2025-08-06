@@ -1,0 +1,200 @@
+import tkinter as tk
+from tkinter import messagebox, filedialog
+from tkinter.ttk import Treeview, Scrollbar
+from datetime import datetime
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+import pandas as pd
+from PIL import ImageTk, Image
+
+
+class HealthTrackerApp(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Health Tracker Pro")
+        self.geometry("1000x800")
+        self.resizable(True, True)
+        self.iconbitmap("icon.ico")  # иконка приложения (создать и разместить самостоятельно)
+        self.records = []
+        self.current_date = None
+        self.calendar_dates = {}
+        self.init_ui()
+
+    def init_ui(self):
+        # Заголовок
+        title_frame = tk.Frame(self)
+        title_frame.pack(fill=tk.X, side=tk.TOP, pady=10)
+        tk.Label(title_frame, text="Health Tracker Pro", font=("Helvetica", 24)).pack()
+
+        # Дата
+        date_frame = tk.Frame(self)
+        date_frame.pack(fill=tk.X, side=tk.TOP, pady=10)
+        tk.Label(date_frame, text="Дата:", anchor="w").grid(row=0, column=0, sticky="w")
+        self.date_entry = tk.Entry(date_frame)
+        self.date_entry.grid(row=0, column=1, sticky="ew")
+        self.date_entry.insert(0, datetime.now().strftime("%Y-%m-%d"))
+        tk.Button(date_frame, text="<<", command=lambda: self.prev_day()).grid(row=0, column=2)
+        tk.Button(date_frame, text=">>", command=lambda: self.next_day()).grid(row=0, column=3)
+
+        # Входные данные
+        entry_frame = tk.Frame(self)
+        entry_frame.pack(fill=tk.X, side=tk.TOP, pady=10)
+        fields = (
+            ("Настроение:", "mood"),
+            ("Потребление воды (мл):", "water"),
+            ("Кол-во шагов:", "steps"),
+            ("Прием пищи:", "food"),
+            ("Масса тела (кг):", "weight"),
+            ("Рост (см):", "height")
+        )
+        for i, (label_text, var_name) in enumerate(fields):
+            tk.Label(entry_frame, text=label_text, anchor="w").grid(row=i, column=0, sticky="w")
+            getattr(self, f"{var_name}_entry") = tk.Entry(entry_frame)
+            getattr(self, f"{var_name}_entry").grid(row=i, column=1, sticky="ew")
+
+        # Кнопка добавления записи
+        tk.Button(entry_frame, text="Добавить запись", command=self.add_record).grid(row=len(fields), column=0, columnspan=2, pady=10)
+
+        # Дерево записей
+        tree_frame = tk.Frame(self)
+        tree_frame.pack(fill=tk.BOTH, expand=True, side=tk.LEFT, padx=10, pady=10)
+        headers = ("Дата", "Настроение", "Вода (мл)", "Шагов", "Прием пищи", "Масса тела (кг)")
+        self.treeview = Treeview(tree_frame, columns=headers, show="headings")
+        for col in headers:
+            self.treeview.heading(col, text=col)
+        self.treeview.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        y_scrollbar = Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.treeview.yview)
+        y_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        self.treeview.configure(yscrollcommand=y_scrollbar.set)
+
+        # Графики
+        graph_frame = tk.Frame(self)
+        graph_frame.pack(fill=tk.BOTH, expand=True, side=tk.RIGHT, padx=10, pady=10)
+        self.figure = plt.Figure(figsize=(5, 4), dpi=100)
+        self.canvas = FigureCanvasTkAgg(self.figure, master=graph_frame)
+        self.canvas.draw()
+        self.canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+
+        # Меню
+        menu_bar = tk.Menu(self)
+        file_menu = tk.Menu(menu_bar, tearoff=0)
+        file_menu.add_command(label="Экспорт в Excel", command=self.export_to_excel)
+        file_menu.add_command(label="Импорт записей", command=self.import_from_csv)
+        menu_bar.add_cascade(label="Файл", menu=file_menu)
+        help_menu = tk.Menu(menu_bar, tearoff=0)
+        help_menu.add_command(label="Справка", command=self.show_help)
+        menu_bar.add_cascade(label="Помощь", menu=help_menu)
+        self.config(menu=menu_bar)
+
+    def prev_day(self):
+        current_date = datetime.strptime(self.date_entry.get(), "%Y-%m-%d")
+        previous_date = current_date - timedelta(days=1)
+        self.date_entry.delete(0, tk.END)
+        self.date_entry.insert(0, previous_date.strftime("%Y-%m-%d"))
+        self.refresh_data()
+
+    def next_day(self):
+        current_date = datetime.strptime(self.date_entry.get(), "%Y-%m-%d")
+        next_date = current_date + timedelta(days=1)
+        self.date_entry.delete(0, tk.END)
+        self.date_entry.insert(0, next_date.strftime("%Y-%m-%d"))
+        self.refresh_data()
+
+    def refresh_data(self):
+        """Обновляет таблицу и график при смене даты"""
+        date_str = self.date_entry.get()
+        records_for_date = [rec for rec in self.records if rec['date'] == date_str]
+        self.treeview.delete(*self.treeview.get_children())
+        for rec in records_for_date:
+            self.treeview.insert('', 'end', values=(rec['date'], rec['mood'], rec['water'], rec['steps'], rec['food'], rec['weight']))
+        self.plot_graphs()
+
+    def plot_graphs(self):
+        """Строит графики для текущего диапазона дат"""
+        df = pd.DataFrame(self.records)
+        dates = sorted(set(df['date'].values))
+        weights = df.groupby('date')['weight'].mean()
+        waters = df.groupby('date')['water'].sum()
+        steps = df.groupby('date')['steps'].sum()
+
+        ax1 = self.figure.add_subplot(2, 1, 1)
+        ax1.clear()
+        ax1.bar(dates, waters.values, label="Потребление воды (мл)")
+        ax1.legend(loc="upper left")
+        ax1.set_title("Потребление воды")
+
+        ax2 = self.figure.add_subplot(2, 1, 2)
+        ax2.clear()
+        ax2.plot(dates, weights.values, marker='o', label="Вес (кг)")
+        ax2.plot(dates, steps.values, marker='^', label="Шагов")
+        ax2.legend(loc="upper left")
+        ax2.set_title("Изменение веса и шагов")
+
+        self.canvas.draw()
+
+    def add_record(self):
+        """Добавляет новую запись"""
+        date = self.date_entry.get()
+        mood = self.mood_entry.get()
+        water = float(self.water_entry.get()) if self.water_entry.get() != "" else 0
+        steps = int(self.steps_entry.get()) if self.steps_entry.get() != "" else 0
+        food = self.food_entry.get()
+        weight = float(self.weight_entry.get()) if self.weight_entry.get() != "" else 0
+        height = float(self.height_entry.get()) if self.height_entry.get() != "" else 0
+
+        # Проверка полноты данных
+        if not all([date, mood]):
+            messagebox.showwarning("Ошибка", "Необходимо заполнить обязательные поля!")
+            return
+
+        imt_value = round(weight / ((height / 100) ** 2), 2) if height != 0 else ""
+        new_record = {"date": date, "mood": mood, "water": water, "steps": steps, "food": food, "weight": weight, "imt": imt_value}
+        self.records.append(new_record)
+        self.refresh_data()
+        self.calculate_bmi_and_recommendations(weight, height)
+
+    def export_to_excel(self):
+        """Экспортирует данные в Excel"""
+        filename = filedialog.asksaveasfilename(defaultextension=".csv", filetypes=[("CSV Files", "*.csv"), ("Excel Workbook", "*.xlsx")])
+        if filename:
+            df = pd.DataFrame(self.records)
+            df.to_csv(filename, index=False)
+            messagebox.showinfo("Успех", f"Данные экспортированы в {filename}")
+
+    def import_from_csv(self):
+        """Импортирует предыдущие записи из CSV"""
+        filename = filedialog.askopenfilename(filetypes=[("CSV Files", "*.csv")])
+        if filename:
+            df = pd.read_csv(filename)
+            self.records.extend(df.to_dict('records'))
+            self.refresh_data()
+            messagebox.showinfo("Успех", f"Данные импортированы из {filename}")
+
+    def calculate_bmi_and_recommendations(self, weight, height):
+        """Вычисляет ИМТ и даёт рекомендации"""
+        if height == 0 or weight == 0:
+            return
+        imt = round(weight / ((height / 100) ** 2), 2)
+        recommendations = {
+            "<18.5": "Недобор веса. Нужно повысить потребление калорий!",
+            "18.5-24.9": "Идеальный вес. Продолжайте поддерживать здоровый образ жизни!",
+            ">=25": "Избыток веса. Рекомендуется увеличить физические нагрузки!"
+        }
+        recommendation = None
+        for range_, msg in recommendations.items():
+            low, high = map(float, range_.strip("<=> ").split("-"))
+            if low <= imt <= high:
+                recommendation = msg
+                break
+        if recommendation is None:
+            recommendation = "Ваш индекс массы тела находится вне нормального диапазона."
+        messagebox.showinfo("ИМТ и рекомендации", f"Ваш ИМТ: {imt}\n\n{recommendation}")
+
+    def show_help(self):
+        """Показывает справку по приложению"""
+        help_text = """ Health Tracker Pro — удобное приложение для ведения учета вашего здоровья. Возможности: - Регистрация данных о вашем самочувствии, питании, весе и количестве шагов. - Просмотр статистики и графиков за определенный период. - Экспорт и импорт данных. """
+        messagebox.showinfo("Справка", help_text)
+
+if __name__ == "__main__":
+    app = HealthTrackerApp()
+    app.mainloop()
